@@ -184,7 +184,8 @@ func triggerPriceBody(productID string) map[string]any {
 
 // triggerCouponBody mints a fresh coupon body. The code has to be unique per
 // run: a tenant cannot hold two coupons with the same code, and a trigger
-// that works once and then 409s for the rest of the day is worse than none.
+// that works once and then fails with a 400 (duplicate code) for the rest of
+// the day is worse than none.
 func triggerCouponBody() map[string]any {
 	return map[string]any{
 		"code":        "CLITRIGGER" + strings.ToUpper(randomSuffix()),

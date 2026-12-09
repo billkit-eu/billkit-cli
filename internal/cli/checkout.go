@@ -41,7 +41,7 @@ var oneShotMethods = []string{
 }
 
 // oneShotsCmd is the resource group for one-off payments, shaped like
-// `refunds` and `events`: create, list, retrieve.
+// `refunds` and `events`: create, list, retrieve, plus cancel.
 //
 // It replaced `checkout one-shot` / `checkout retrieve` before 1.0. A
 // `checkout` group whose only member was not a checkout session read as
@@ -53,7 +53,7 @@ func oneShotsCmd(g *globals) *cobra.Command {
 		Use:   "one-shots",
 		Short: "Create and inspect one-off (one-shot) payments",
 	}
-	cmd.AddCommand(oneShotsCreateCmd(g), oneShotsListCmd(g), oneShotsRetrieveCmd(g))
+	cmd.AddCommand(oneShotsCreateCmd(g), oneShotsListCmd(g), oneShotsRetrieveCmd(g), oneShotsCancelCmd(g))
 	return cmd
 }
 
@@ -63,6 +63,7 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 		amount           int64
 		currency         string
 		method           string
+		methods          []string
 		uiMode           string
 		successURL       string
 		cancelURL        string
@@ -88,7 +89,10 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 			"redirect URL:\n\n" +
 			"  billkit one-shots create --ui-mode embedded \\\n" +
 			"    --customer cus_123 --amount 1999 \\\n" +
-			"    --success-url https://example.com/thanks",
+			"    --success-url https://example.com/thanks\n\n" +
+			"--payment-methods narrows the methods the element offers, for example\n" +
+			"--payment-methods creditcard,ideal to leave out banktransfer, which\n" +
+			"settles in days. It is for --ui-mode embedded only.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			meta, err := parseMetadata(metadata)
@@ -100,6 +104,7 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 				amount:           amount,
 				currency:         currency,
 				method:           method,
+				methods:          methods,
 				uiMode:           uiMode,
 				successURL:       successURL,
 				cancelURL:        cancelURL,
@@ -138,22 +143,26 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 	cmd.Flags().Int64Var(&amount, "amount", 0, "amount to charge, in the currency's minor units (cents for EUR: 1999 is EUR 19.99) (required)")
 	cmd.Flags().StringVar(&currency, "currency", "EUR", "ISO-4217 currency code")
 	cmd.Flags().StringVar(&method, "payment-method", "", "payment method: "+joinMethods()+" (required for --ui-mode hosted, refused for embedded)")
+	cmd.Flags().StringSliceVar(&methods, "payment-methods", nil, "the methods the customer may pick from in the payment element, comma-separated or repeated (--ui-mode embedded only; default: every method your account takes)")
 	cmd.Flags().StringVar(&uiMode, "ui-mode", "", "hosted (redirect to Mollie, the default) or embedded (returns a client_secret for the payment element)")
 	cmd.Flags().StringVar(&successURL, "success-url", "", "URL to redirect to after a successful payment (required)")
 	cmd.Flags().StringVar(&cancelURL, "cancel-url", "", "URL to redirect to if the customer cancels")
 	cmd.Flags().StringVar(&description, "description", "", "statement/description shown to the customer")
 	cmd.Flags().IntVar(&refundWindowDays, "refund-window-days", 0, "days the charge stays refundable (0 disables refunds)")
 	// A one-shot has no Price to carry the intent, so this is the one surface
-	// with a per-request flag. Omitted means "inherit the country default",
-	// which is not the same as either value, so it is a tri-state string and
-	// not a bool.
-	cmd.Flags().StringVar(&taxBehavior, "tax-behavior", "", "whether --amount is quoted gross (inclusive) or net (exclusive); default: the tenant's country default")
+	// with a per-request flag. Omitted means "let the customer's country tax
+	// rate decide", which is not the same as either value, so it is a
+	// tri-state string and not a bool.
+	cmd.Flags().StringVar(&taxBehavior, "tax-behavior", "", "whether --amount is quoted gross (inclusive) or net (exclusive); default: the tax rate for the customer's country decides")
 	cmd.Flags().StringArrayVar(&metadata, "metadata", nil, "metadata as key=value (repeatable)")
 	cmd.Flags().StringVar(&idemKey, "idempotency-key", "", "Idempotency-Key for safe retries")
 	_ = cmd.MarkFlagRequired("customer")
 	_ = cmd.MarkFlagRequired("amount")
 	_ = cmd.MarkFlagRequired("success-url")
 	_ = cmd.RegisterFlagCompletionFunc("payment-method", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+		return oneShotMethods, cobra.ShellCompDirectiveNoFileComp
+	})
+	_ = cmd.RegisterFlagCompletionFunc("payment-methods", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return oneShotMethods, cobra.ShellCompDirectiveNoFileComp
 	})
 	_ = cmd.RegisterFlagCompletionFunc("ui-mode", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
@@ -170,6 +179,7 @@ type oneShotParams struct {
 	amount           int64
 	currency         string
 	method           string
+	methods          []string
 	uiMode           string
 	successURL       string
 	cancelURL        string
@@ -210,6 +220,16 @@ func buildOneShotBody(p oneShotParams) (map[string]any, error) {
 		return nil, &UsageError{fmt.Errorf("--payment-method is required unless --ui-mode is embedded (one of %s)", joinMethods())}
 	case !embedded && !validMethod(p.method):
 		return nil, usageErrorf("--payment-method %q is not one of %s", p.method, joinMethods())
+	case !embedded && len(p.methods) > 0:
+		return nil, &UsageError{fmt.Errorf("--payment-methods is only for --ui-mode embedded: a hosted payment is charged with its one --payment-method")}
+	}
+	for i, m := range p.methods {
+		if !validMethod(m) {
+			return nil, usageErrorf("--payment-methods %q is not one of %s", m, joinMethods())
+		}
+		if slices.Contains(p.methods[:i], m) {
+			return nil, usageErrorf("--payment-methods names %q twice", m)
+		}
 	}
 	body := map[string]any{
 		"customer_id":  p.customer,
@@ -219,6 +239,9 @@ func buildOneShotBody(p oneShotParams) (map[string]any, error) {
 	}
 	if embedded {
 		body["ui_mode"] = p.uiMode
+		if len(p.methods) > 0 {
+			body["payment_methods"] = p.methods
+		}
 	} else {
 		body["payment_method"] = p.method
 		// An explicit --ui-mode hosted is sent, so what was typed is what the
@@ -296,6 +319,41 @@ func oneShotsRetrieveCmd(g *globals) *cobra.Command {
 			return getAndPrint(cmd, g, "/v1/checkout/one_shot/"+url.PathEscape(args[0]))
 		},
 	}
+}
+
+func oneShotsCancelCmd(g *globals) *cobra.Command {
+	var idemKey string
+	cmd := &cobra.Command{
+		Use:   "cancel <one-shot-id>",
+		Short: "Cancel a one-shot payment nobody has paid yet",
+		Long: "Cancel an unpaid one-shot payment and print it, with status canceled and\n" +
+			"canceled_at set.\n\n" +
+			"  billkit one-shots cancel osp_123\n\n" +
+			"An embedded payment the customer has not confirmed is canceled at once.\n" +
+			"One that exists at Mollie is canceled there first, which Mollie allows\n" +
+			"only until the customer starts paying; after that the API answers\n" +
+			"409 state_conflict (payment_not_cancelable) and nothing changes.\n" +
+			"Canceling a payment you already canceled prints it unchanged. Refund a\n" +
+			"paid one with `billkit refunds create --one-shot <id>` instead.",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id := args[0]
+			out, err := runMutating(cmd, g, mutatingCall{
+				method:   "POST",
+				path:     "/v1/checkout/one_shot/" + url.PathEscape(id) + "/cancel",
+				what:     "cancel one-shot payment " + id,
+				checkCmd: "billkit one-shots retrieve " + shellQuote(id),
+				idemKey:  idemKey,
+			})
+			if err != nil {
+				return err
+			}
+			fprintJSON(cmd.OutOrStdout(), g.color, out)
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&idemKey, "idempotency-key", "", "Idempotency-Key for safe retries")
+	return cmd
 }
 
 // oneShotCheckCmd is the command that shows whether an ambiguous one-shot

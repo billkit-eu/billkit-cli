@@ -42,6 +42,44 @@ func TestBuildOneShotBody(t *testing.T) {
 		}
 	})
 
+	t.Run("embedded sends payment_methods as given", func(t *testing.T) {
+		body, err := buildOneShotBody(oneShotParams{
+			customer: "cus_1", amount: 1999, currency: "EUR", uiMode: "embedded",
+			methods: []string{"creditcard", "ideal"}, successURL: "https://x.test/ok",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := body["payment_methods"].([]string); !ok || !slices.Equal(got, []string{"creditcard", "ideal"}) {
+			t.Fatalf("payment_methods = %#v", body["payment_methods"])
+		}
+	})
+
+	t.Run("payment_methods is a usage error when hosted, unknown or repeated", func(t *testing.T) {
+		for name, p := range map[string]oneShotParams{
+			"hosted":   {uiMode: "", method: "ideal", methods: []string{"ideal"}},
+			"unknown":  {uiMode: "embedded", methods: []string{"creditcard", "giropay"}},
+			"repeated": {uiMode: "embedded", methods: []string{"ideal", "ideal"}},
+		} {
+			p.customer, p.amount, p.currency, p.successURL = "cus_1", 1, "EUR", "https://x.test/ok"
+			if _, err := buildOneShotBody(p); err == nil || ExitCode(err) != ExitUsage {
+				t.Errorf("%s: want a usage error, got %v", name, err)
+			}
+		}
+	})
+
+	t.Run("an embedded body without payment_methods leaves it out", func(t *testing.T) {
+		body, err := buildOneShotBody(oneShotParams{
+			customer: "cus_1", amount: 1, currency: "EUR", uiMode: "embedded", successURL: "https://x.test/ok",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := body["payment_methods"]; ok {
+			t.Fatalf("payment_methods must be omitted when not given, body = %v", body)
+		}
+	})
+
 	t.Run("hosted without a method is a usage error", func(t *testing.T) {
 		for _, mode := range []string{"", "hosted"} {
 			_, err := buildOneShotBody(oneShotParams{
@@ -196,8 +234,8 @@ func TestBuildOneShotBody(t *testing.T) {
 				t.Fatalf("tax_behavior = %v, want %q", body["tax_behavior"], want)
 			}
 		}
-		// Unset is a third state, not a default: it inherits the tenant's
-		// country default, which is neither "inclusive" nor "exclusive".
+		// Unset is a third state, not a default: the tax rate for the
+		// customer's country decides, which is neither "inclusive" nor "exclusive".
 		body, err := buildOneShotBody(oneShotParams{
 			customer: "cus_1", amount: 1, currency: "EUR", method: "ideal", successURL: "https://x.test/ok",
 		})

@@ -232,6 +232,32 @@ func TestOneShotsListAndRetrieve(t *testing.T) {
 	}
 }
 
+// A cancel is a keyed POST with no body, to the one-shot's own path.
+func TestOneShotsCancelPostsWithAKeyAndNoBody(t *testing.T) {
+	rec := &recorder{}
+	srv := httptest.NewServer(rec.handler())
+	defer srv.Close()
+
+	if _, err := runCLI(t, "one-shots", "cancel", "osp_1", "--idempotency-key", "cancel-order-7",
+		"--api-key", "bk_test_UNIT0001", "--base-url", srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	all := rec.all()
+	if len(all) != 1 {
+		t.Fatalf("requests = %+v", all)
+	}
+	got := all[0]
+	if got.method != "POST" || got.path != "/v1/checkout/one_shot/osp_1/cancel" {
+		t.Errorf("request = %s %s", got.method, got.path)
+	}
+	if got.idem != "cancel-order-7" {
+		t.Errorf("Idempotency-Key = %q", got.idem)
+	}
+	if got.body != "" {
+		t.Errorf("body = %q, want none", got.body)
+	}
+}
+
 func TestOneShotsListSendsItsFilters(t *testing.T) {
 	var query string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

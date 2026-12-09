@@ -47,6 +47,7 @@ var knownEventTypes = map[string]struct{}{
 	"one_shot_payment.succeeded": {},
 	"one_shot_payment.failed":    {},
 	"one_shot_payment.refunded":  {},
+	"one_shot_payment.canceled":  {},
 	// Refunds and disputes
 	"refund.created":   {},
 	"refund.succeeded": {},

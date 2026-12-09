@@ -12,6 +12,21 @@ Homebrew cask in `billkit-eu/tap`. Versions before 0.2.2 were never published.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
+### Added
+- `billkit one-shots cancel <id>` cancels a one-shot payment nobody has paid
+  yet (`POST /v1/checkout/one_shot/{id}/cancel`) and prints it, with
+  `canceled_at` set. It takes `--idempotency-key` like the other writes. A
+  payment the customer has started paying at Mollie answers
+  `409 state_conflict` (`payment_not_cancelable`) and is left as it was.
+- `--payment-methods` on `billkit one-shots create --ui-mode embedded`: the
+  methods the payment element may offer, comma-separated or repeated. A
+  hosted one-shot, an unknown method or a repeated one is a bad invocation
+  (exit 2).
+- `one_shot_payment.canceled` is a known event type, for `billkit events list
+  --type` and `billkit listen --events`.
+
 ## [1.0.0] - 2026-10-14
 
 Includes the work prepared as 0.5.0, which was never tagged.
@@ -264,7 +279,8 @@ First public release, unsigned. Use 0.2.4 or later.
 - `install.sh` verifies the archive against `checksums.txt` and installs with
   `install -m 0755`, so a binary on a root-owned path is root-owned.
 
-[Unreleased]: https://github.com/billkit-eu/billkit-cli/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/billkit-eu/billkit-cli/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/billkit-eu/billkit-cli/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/billkit-eu/billkit-cli/compare/v0.4.0...v1.0.0
 [0.4.0]: https://github.com/billkit-eu/billkit-cli/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/billkit-eu/billkit-cli/compare/v0.2.4...v0.3.0

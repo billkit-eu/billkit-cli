@@ -33,7 +33,7 @@ import (
 // version that disagrees with it, and the mirror's publish workflow re-checks
 // the pushed tag against it before GoReleaser runs. So bump it here, split, then
 // tag. See sdk/RELEASING.md.
-var Version = "1.0.0"
+var Version = "1.1.0"
 
 // Commit and Date describe the build, for `billkit version`. GoReleaser sets
 // both by ldflags (the full commit hash, and the commit's own timestamp so a

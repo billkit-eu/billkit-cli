@@ -219,8 +219,13 @@ billkit one-shots create \
 billkit one-shots create --ui-mode embedded \
   --customer cus_123 --amount 1999 \
   --success-url https://example.com/thanks
+# ...narrowing the methods the embedded element offers
+billkit one-shots create --ui-mode embedded --payment-methods creditcard,ideal \
+  --customer cus_123 --amount 1999 \
+  --success-url https://example.com/thanks
 billkit one-shots list --customer cus_123
 billkit one-shots retrieve osp_123
+billkit one-shots cancel osp_123                     # an unpaid one only
 ```
 
 Amounts are integers in the currency's minor units, like the API: `--amount
@@ -232,8 +237,8 @@ cannot.
 `--payment-method` is one of `creditcard`, `ideal`, `bancontact`, `eps`, `applepay`,
 `paypal`, `banktransfer`. `directdebit` is refused: SEPA Direct Debit needs an
 existing mandate, which a one-off charge does not have. `--tax-behavior inclusive|exclusive` says
-whether `--amount` is quoted gross or net; omit it to inherit the country
-default, and read the response's `amount_cents` for what was actually charged.
+whether `--amount` is quoted gross or net; omit it and the tax rate for the
+customer's country decides, and read the response's `amount_cents` for what was actually charged.
 `--ui-mode embedded` takes no `--payment-method` (the customer picks it in the BillKit
 payment element) and prints the payment with a short-lived `client_secret` to
 hand to `@billkit-eu/js` instead of a `redirect_url`. Passing `--payment-method` with
