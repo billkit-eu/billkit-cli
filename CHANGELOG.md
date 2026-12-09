@@ -27,6 +27,12 @@ Homebrew cask in `billkit-eu/tap`. Versions before 0.2.2 were never published.
 - `one_shot_payment.canceled` is a known event type, for `billkit events list
   --type` and `billkit listen --events`.
 
+### Security
+- Built with Go 1.26.12, which fixes an HTTP/1 crash in `net/http`
+  (GO-2026-6859) and distrusts compromised intermediate certificates in
+  `crypto/x509` (GO-2026-6809). Both were reachable from the API client and
+  `billkit listen`.
+
 ## [1.0.0] - 2026-10-14
 
 Includes the work prepared as 0.5.0, which was never tagged.

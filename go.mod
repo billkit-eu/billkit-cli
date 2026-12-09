@@ -2,7 +2,7 @@ module github.com/billkit-eu/billkit-cli
 
 go 1.26.4
 
-toolchain go1.26.9
+toolchain go1.26.12
 
 require (
 	github.com/spf13/cobra v1.10.2
