@@ -12,6 +12,29 @@ Homebrew cask in `billkit-eu/tap`. Versions before 0.2.2 were never published.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
+### Added
+- `one_shot_payment.authorized` is a known event type, for `billkit events list
+  --type` and `billkit listen --events`.
+- `--capture-mode automatic|manual` on `billkit one-shots create`. `manual`
+  holds the money (creditcard or paypal) until it is captured or released;
+  any other value is a bad invocation (exit 2).
+- `billkit one-shots capture <id> [--amount N]` collects a held one-shot
+  payment (`POST /v1/checkout/one_shot/{id}/capture`). Without `--amount` it
+  sends no body and captures the whole authorized amount; `--amount` captures
+  part of it, and the banner names the amount in the payment's currency. It
+  takes `--idempotency-key` and, in live mode, asks for confirmation like
+  every other write that moves money.
+- `one_shot_payment.capture_failed` is a known event type too.
+
+### Changed
+- `billkit one-shots cancel --help` says what a cancel does to a held payment:
+  it releases the hold, Mollie does that asynchronously so the payment may
+  print as `authorized`, and while a capture is being processed or has
+  succeeded, or for two minutes after one was asked for, the API answers
+  `409 payment_not_cancelable`.
+
 ## [1.1.0] - 2026-12-09
 
 ### Added

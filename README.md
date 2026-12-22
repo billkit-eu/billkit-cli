@@ -225,7 +225,13 @@ billkit one-shots create --ui-mode embedded --payment-methods creditcard,ideal \
   --success-url https://example.com/thanks
 billkit one-shots list --customer cus_123
 billkit one-shots retrieve osp_123
-billkit one-shots cancel osp_123                     # an unpaid one only
+billkit one-shots cancel osp_123                     # an unpaid one, or release a hold
+# hold the money (creditcard or paypal), then collect all or part of it
+billkit one-shots create --capture-mode manual \
+  --customer cus_123 --amount 2500 --payment-method creditcard \
+  --success-url https://example.com/thanks
+billkit one-shots capture osp_123                    # the whole authorized amount
+billkit one-shots capture osp_123 --amount 1500      # part of it; the rest is released
 ```
 
 Amounts are integers in the currency's minor units, like the API: `--amount

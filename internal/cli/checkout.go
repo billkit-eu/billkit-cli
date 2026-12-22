@@ -53,7 +53,8 @@ func oneShotsCmd(g *globals) *cobra.Command {
 		Use:   "one-shots",
 		Short: "Create and inspect one-off (one-shot) payments",
 	}
-	cmd.AddCommand(oneShotsCreateCmd(g), oneShotsListCmd(g), oneShotsRetrieveCmd(g), oneShotsCancelCmd(g))
+	cmd.AddCommand(oneShotsCreateCmd(g), oneShotsListCmd(g), oneShotsRetrieveCmd(g), oneShotsCancelCmd(g),
+		oneShotsCaptureCmd(g))
 	return cmd
 }
 
@@ -70,6 +71,7 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 		description      string
 		refundWindowDays int
 		taxBehavior      string
+		captureMode      string
 		metadata         []string
 		idemKey          string
 	)
@@ -112,6 +114,7 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 				refundWindowDays: refundWindowDays,
 				refundWindowSet:  cmd.Flags().Changed("refund-window-days"),
 				taxBehavior:      taxBehavior,
+				captureMode:      captureMode,
 				metadata:         meta,
 			})
 			if err != nil {
@@ -154,6 +157,7 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 	// rate decide", which is not the same as either value, so it is a
 	// tri-state string and not a bool.
 	cmd.Flags().StringVar(&taxBehavior, "tax-behavior", "", "whether --amount is quoted gross (inclusive) or net (exclusive); default: the tax rate for the customer's country decides")
+	cmd.Flags().StringVar(&captureMode, "capture-mode", "", "automatic (the default) or manual: hold the money until `billkit one-shots capture` (creditcard or paypal only)")
 	cmd.Flags().StringArrayVar(&metadata, "metadata", nil, "metadata as key=value (repeatable)")
 	cmd.Flags().StringVar(&idemKey, "idempotency-key", "", "Idempotency-Key for safe retries")
 	_ = cmd.MarkFlagRequired("customer")
@@ -167,6 +171,9 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 	})
 	_ = cmd.RegisterFlagCompletionFunc("ui-mode", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return uiModes, cobra.ShellCompDirectiveNoFileComp
+	})
+	_ = cmd.RegisterFlagCompletionFunc("capture-mode", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+		return captureModes, cobra.ShellCompDirectiveNoFileComp
 	})
 	_ = cmd.RegisterFlagCompletionFunc("tax-behavior", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return taxBehaviors, cobra.ShellCompDirectiveNoFileComp
@@ -187,6 +194,7 @@ type oneShotParams struct {
 	refundWindowDays int
 	refundWindowSet  bool
 	taxBehavior      string
+	captureMode      string
 	metadata         map[string]string
 }
 
@@ -266,6 +274,12 @@ func buildOneShotBody(p oneShotParams) (map[string]any, error) {
 		}
 		body["tax_behavior"] = p.taxBehavior
 	}
+	if p.captureMode != "" {
+		if !slices.Contains(captureModes, p.captureMode) {
+			return nil, usageErrorf("--capture-mode %q is not one of %s", p.captureMode, strings.Join(captureModes, ", "))
+		}
+		body["capture_mode"] = p.captureMode
+	}
 	if len(p.metadata) > 0 {
 		body["metadata"] = p.metadata
 	}
@@ -334,7 +348,12 @@ func oneShotsCancelCmd(g *globals) *cobra.Command {
 			"only until the customer starts paying; after that the API answers\n" +
 			"409 state_conflict (payment_not_cancelable) and nothing changes.\n" +
 			"Canceling a payment you already canceled prints it unchanged. Refund a\n" +
-			"paid one with `billkit refunds create --one-shot <id>` instead.",
+			"paid one with `billkit refunds create --one-shot <id>` instead.\n\n" +
+			"On a payment held with --capture-mode manual it releases the hold.\n" +
+			"Mollie does that asynchronously, so it may print status authorized;\n" +
+			"one_shot_payment.canceled follows when Mollie confirms. While a capture\n" +
+			"is being processed or has succeeded, or for two minutes after one was\n" +
+			"asked for, the API answers 409 payment_not_cancelable.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id := args[0]
