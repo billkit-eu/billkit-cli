@@ -12,6 +12,16 @@ Homebrew cask in `billkit-eu/tap`. Versions before 0.2.2 were never published.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
+### Added
+
+- `--coupon CODE` on `billkit one-shots create`: takes a coupon off `--amount`
+  before VAT.
+- `subscription.plan_change_scheduled`, `subscription.plan_change_canceled` and
+  `subscription.plan_change_failed` are known event types, for `billkit events
+  list --type` and `billkit listen --events`.
+
 ## [1.2.0] - 2026-12-22
 
 ### Added
@@ -308,7 +318,9 @@ First public release, unsigned. Use 0.2.4 or later.
 - `install.sh` verifies the archive against `checksums.txt` and installs with
   `install -m 0755`, so a binary on a root-owned path is root-owned.
 
-[Unreleased]: https://github.com/billkit-eu/billkit-cli/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/billkit-eu/billkit-cli/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/billkit-eu/billkit-cli/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/billkit-eu/billkit-cli/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/billkit-eu/billkit-cli/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/billkit-eu/billkit-cli/compare/v0.4.0...v1.0.0
 [0.4.0]: https://github.com/billkit-eu/billkit-cli/compare/v0.3.0...v0.4.0

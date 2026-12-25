@@ -42,6 +42,27 @@ func TestBuildOneShotBody(t *testing.T) {
 		}
 	})
 
+	t.Run("coupon is sent as coupon_code, and only when given", func(t *testing.T) {
+		p := oneShotParams{
+			customer: "cus_1", amount: 1999, currency: "EUR", method: "ideal",
+			successURL: "https://x.test/ok", couponCode: "SAVE20",
+		}
+		body, err := buildOneShotBody(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body["coupon_code"] != "SAVE20" {
+			t.Fatalf("coupon_code = %v, body = %v", body["coupon_code"], body)
+		}
+		p.couponCode = ""
+		if body, err = buildOneShotBody(p); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := body["coupon_code"]; ok {
+			t.Fatalf("coupon_code must be omitted, body = %v", body)
+		}
+	})
+
 	t.Run("embedded sends payment_methods as given", func(t *testing.T) {
 		body, err := buildOneShotBody(oneShotParams{
 			customer: "cus_1", amount: 1999, currency: "EUR", uiMode: "embedded",

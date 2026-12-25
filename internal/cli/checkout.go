@@ -72,6 +72,7 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 		refundWindowDays int
 		taxBehavior      string
 		captureMode      string
+		couponCode       string
 		metadata         []string
 		idemKey          string
 	)
@@ -115,6 +116,7 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 				refundWindowSet:  cmd.Flags().Changed("refund-window-days"),
 				taxBehavior:      taxBehavior,
 				captureMode:      captureMode,
+				couponCode:       couponCode,
 				metadata:         meta,
 			})
 			if err != nil {
@@ -125,6 +127,11 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 			via := "via " + method
 			if uiMode == "embedded" {
 				via = "in the embedded payment element"
+			}
+			// The amount is what was typed; what the coupon leaves is the
+			// server's to work out, so the line says the charge will be less.
+			if couponCode != "" {
+				via += ", less coupon " + couponCode
 			}
 			out, err := runMutating(cmd, g, mutatingCall{
 				method:   "POST",
@@ -158,6 +165,7 @@ func oneShotsCreateCmd(g *globals) *cobra.Command {
 	// tri-state string and not a bool.
 	cmd.Flags().StringVar(&taxBehavior, "tax-behavior", "", "whether --amount is quoted gross (inclusive) or net (exclusive); default: the tax rate for the customer's country decides")
 	cmd.Flags().StringVar(&captureMode, "capture-mode", "", "automatic (the default) or manual: hold the money until `billkit one-shots capture` (creditcard or paypal only)")
+	cmd.Flags().StringVar(&couponCode, "coupon", "", "coupon code to take off --amount, before VAT")
 	cmd.Flags().StringArrayVar(&metadata, "metadata", nil, "metadata as key=value (repeatable)")
 	cmd.Flags().StringVar(&idemKey, "idempotency-key", "", "Idempotency-Key for safe retries")
 	_ = cmd.MarkFlagRequired("customer")
@@ -195,6 +203,7 @@ type oneShotParams struct {
 	refundWindowSet  bool
 	taxBehavior      string
 	captureMode      string
+	couponCode       string
 	metadata         map[string]string
 }
 
@@ -279,6 +288,9 @@ func buildOneShotBody(p oneShotParams) (map[string]any, error) {
 			return nil, usageErrorf("--capture-mode %q is not one of %s", p.captureMode, strings.Join(captureModes, ", "))
 		}
 		body["capture_mode"] = p.captureMode
+	}
+	if p.couponCode != "" {
+		body["coupon_code"] = p.couponCode
 	}
 	if len(p.metadata) > 0 {
 		body["metadata"] = p.metadata

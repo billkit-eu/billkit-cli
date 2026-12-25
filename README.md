@@ -223,6 +223,10 @@ billkit one-shots create --ui-mode embedded \
 billkit one-shots create --ui-mode embedded --payment-methods creditcard,ideal \
   --customer cus_123 --amount 1999 \
   --success-url https://example.com/thanks
+# ...with a coupon taken off --amount, before VAT
+billkit one-shots create --coupon LAUNCH20 \
+  --customer cus_123 --amount 1999 --payment-method ideal \
+  --success-url https://example.com/thanks
 billkit one-shots list --customer cus_123
 billkit one-shots retrieve osp_123
 billkit one-shots cancel osp_123                     # an unpaid one, or release a hold
